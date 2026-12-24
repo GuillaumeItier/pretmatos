@@ -2,7 +2,13 @@ name: Livraison
 
 on:
   push:
-    tags: ['v*.*.*']
+    branches: [main]         
+    tags: ['v*.*.*']     
+  workflow_dispatch:  
+    inputs:
+      version:
+        description: Version à déployer en production (ex. 1.0.0)
+        required: true
 
 permissions:
   contents: read
@@ -10,6 +16,7 @@ permissions:
 jobs:
   image:
     name: Image API
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -30,6 +37,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
 
       - name: Préparer Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -66,3 +74,66 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: APP_VERSION=${{ steps.meta.outputs.version }}
+  staging:
+    name: Déployer en staging
+    needs: image
+    if: github.ref == 'refs/heads/main'
+    runs-on: self-hosted            
+    environment: staging
+    concurrency: staging            
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Déployer la nouvelle image
+        env:
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          export REPO="${GITHUB_REPOSITORY,,}"
+          export IMAGE_TAG="sha-${GITHUB_SHA::7}"
+          export HOST_PORT=8090
+          docker compose -p pretmatos-staging -f docker-compose.deploy.yml pull
+          docker compose -p pretmatos-staging -f docker-compose.deploy.yml up -d --wait
+
+      - name: Vérifier que la bonne version répond
+        run: |
+          curl -fsS http://localhost:8090/api/health
+          curl -fsS http://localhost:8090/api/health | grep -q "sha-${GITHUB_SHA::7}"
+
+      - name: Faire le ménage dans les vieilles images
+        if: always()
+        run: docker image prune -af --filter "until=72h"
+
+  production:
+    name: Déployer en production
+    needs: image
+    if: >-
+      ${{ !failure() && !cancelled() &&
+      (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
+    runs-on: self-hosted             
+    environment: production
+    concurrency: production         
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Déployer la nouvelle image
+        env:
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          export REPO="${GITHUB_REPOSITORY,,}"
+          export IMAGE_TAG="${{ inputs.version || github.ref_name }}"
+          export IMAGE_TAG="${IMAGE_TAG#v}"
+          export HOST_PORT=8091
+          docker compose -p pretmatos-prod -f docker-compose.deploy.yml pull
+          docker compose -p pretmatos-prod -f docker-compose.deploy.yml up -d --wait
+
+      - name: Vérifier que la bonne version répond
+        run: |
+          VERSION="${{ inputs.version || github.ref_name }}"
+          curl -fsS http://localhost:8091/api/health
+          curl -fsS http://localhost:8091/api/health | grep -q "${VERSION#v}"
+
+      - name: Faire le ménage dans les vieilles images
+        if: always()
+        run: docker image prune -af --filter "until=72h"
