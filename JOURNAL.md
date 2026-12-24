@@ -15,6 +15,9 @@
 | `npm run lint` (dans `api/`) | Aucune erreur ni avertissement (`eslint`) |
 | `npm run test:unit` (dans `api/`) | 2 fichiers réussis, 17 tests réussis (`app.test.js` : 8, `regles.test.js` : 9) |
 | `DB_PORT=3307 DB_USER=pretmatos DB_PASSWORD=*** DB_NAME=pretmatos npm run test:integration` (dans `api/`) | 1 fichier échoué, 4 tests échoués (`prets.test.js`)<br>`Error: Server requested authentication using caching_sha2_password, which needs the server's RSA public key. Retrieving that key over a connection without TLS lets anyone on the network path substitute their own key and recover the password, so it is disabled by default. Connect over TLS (`ssl` option), provide the trusted key with the `serverPublicKey` option, or set `allowPublicKeyRetrieval` to `true` to accept this risk.` (`tests/integration/helpers.js:15`) |
+| `npm run coverage` (seuil `lines: 99`, dans `api/`) | `ERROR: Coverage for lines (92.5%) does not meet global threshold (99%)` |
+| `npm run coverage` (seuil `lines: 70`, dans `api/`) | Réussi : 2 fichiers réussis, 17 tests réussis (`All files : 92.5%` de lignes) |
+
 
 
 
