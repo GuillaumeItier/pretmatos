@@ -1,0 +1,35 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: pretmatos
+      MYSQL_USER: pretmatos
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD manquant}
+      MYSQL_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  api:
+    image: ghcr.io/${REPO:?REPO manquant}-api:${IMAGE_TAG:?IMAGE_TAG manquant}
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: pretmatos
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD manquant}
+      DB_NAME: pretmatos
+    ports:
+      - "${HOST_PORT:?HOST_PORT manquant}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  db_data:

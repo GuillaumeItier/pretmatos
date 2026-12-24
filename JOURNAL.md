@@ -52,6 +52,9 @@ j'ai donc :
 
 Cela ne suffit pas car le fichier `.env` reste présent dans l'historique des anciens commits déjà envoyés sur GitHub. Il faudrais donc changer les mots de passe qui étaient dedans et nettoyer l'historique Git si on veut vraiment les effacer des anciens commits.
 
+## 3.4 
+
+- 3.4 : Ajout de `.github/dependabot.yml`, publication du tag `v1.0.0` (paquet `pretmatos-api` passé en public) et test avec `curl http://localhost:3001/api/health` -> `{"status":"ok","version":"1.0.0"}`.
 
 
 
